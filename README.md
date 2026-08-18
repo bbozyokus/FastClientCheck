@@ -10,13 +10,24 @@ Generates reports in HTML, CSV, and JSON formats.
 powershell -ExecutionPolicy Bypass -File SecurityCheck.ps1
 
 # Run as Administrator (recommended for full results)
-powershell -ExecutionPolicy Bypass -File SecurityCheck.ps1 -Verb RunAs
+Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File SecurityCheck.ps1'
 
 # Quiet mode (no prompt, no console output)
 powershell -ExecutionPolicy Bypass -File SecurityCheck.ps1 -Quiet
 
 # Custom output directory
 powershell -ExecutionPolicy Bypass -File SecurityCheck.ps1 -OutputPath "C:\Reports"
+```
+
+### CMD-only edition (legacy devices)
+
+`SecurityCheck_CMD.bat` performs the same 60 checks using only built-in commands
+(reg, wmic, sc, net, netsh, secedit, auditpol, wevtutil, manage-bde) for devices
+where PowerShell is unavailable or broken (Windows 7 / Server 2008+).
+
+```bat
+:: Output: CSV report (6 columns, ; separated)
+SecurityCheck_CMD.bat [OutputDir]
 ```
 
 ## Check List (60 Checks)
@@ -135,8 +146,20 @@ powershell -ExecutionPolicy Bypass -File SecurityCheck.ps1 -OutputPath "C:\Repor
 | **MANUAL** | Manual check required |
 | **INFO** | Informational |
 
+Every FAIL, WARNING and MANUAL result includes a **Recommendation** column with a concrete remediation step in the CSV, JSON and HTML reports. EDR and DLP detection covers services, vendor-specific processes (e.g. `csfalconservice`, `msSense`, `edpa`, `dgagent`) and installed application names.
+
+## Fallback Behavior
+
+Checks use a layered detection strategy to minimize "could not be tested" results:
+
+1. **PowerShell cmdlets** (primary)
+2. **CMD fallbacks** for old devices / missing modules: `manage-bde`, `net accounts`, `net share`, `netsh advfirewall`, `auditpol`, `wevtutil`, `wmic`
+3. **Static registry/file checks** when Administrator rights are unavailable: BitLocker `BootStatus`, Secure Boot `UEFISecureBootEnabled`, TPM driver, AppLocker `SrpV2`/policy XML, WDAC `SIPolicy.p7b`, SMB1 registry value, Sysmon service
+
+Native command output is decoded with the OEM code page so localized systems (e.g. Turkish Windows) are parsed correctly. Results that still require elevation are reported as `WARNING` with an explicit reason instead of a false `FAIL`.
+
 ## Requirements
 
 - Windows 10/11 or Windows Server 2016+
 - PowerShell 5.1 or later
-- **Administrator** privileges for full results
+- **Administrator** privileges for full results (limited checks fall back to static detection otherwise)
